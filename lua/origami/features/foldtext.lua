@@ -46,18 +46,12 @@ local hunkHls = {
 
 vim.opt.fillchars:append { fold = " " }
 do
-	-- initialize in current window when lazy-loading `nvim-origami`
+	-- empty foldtext keeps syntax highlighting. New windows copy it from the window they are split
+	-- from, or get the global value, so setting it in the existing windows and globally is enough.
+	vim.go.foldtext = ""
 	for _, winid in pairs(vim.api.nvim_list_wins()) do
-		vim.wo[winid].foldtext = "" -- keep syntax highlighting
+		vim.wo[winid].foldtext = ""
 	end
-	-- override foldtext in new windows that set foldtext
-	vim.api.nvim_create_autocmd("WinNew", {
-		desc = "Origami: Set foldtext in all windows",
-		callback = function(ctx)
-			local winid = vim.fn.bufwinid(ctx.buf)
-			vim.wo[winid].foldtext = ""
-		end,
-	})
 end
 
 --------------------------------------------------------------------------------
