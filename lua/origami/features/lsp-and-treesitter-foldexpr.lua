@@ -1,3 +1,6 @@
+-- Since nvim 0.13, `foldexpr` can be a Lua function, which is called much faster than `v:lua`
+local functionFoldexpr = vim.fn.has("nvim-0.13") == 1
+
 ---@param bufnr? number defaults to 0 for the current buffer
 ---@param clientId? number|nil nil for any
 local function checkForLsp(bufnr, clientId)
@@ -10,7 +13,7 @@ local function checkForLsp(bufnr, clientId)
 	if #foldingClients == 0 then return end
 	vim.api.nvim_buf_call(bufnr, function()
 		vim.wo[win][0].foldmethod = "expr"
-		vim.wo[win][0].foldexpr = "v:lua.vim.lsp.foldexpr()"
+		vim.wo[win][0].foldexpr = functionFoldexpr and vim.lsp.foldexpr or "v:lua.vim.lsp.foldexpr()"
 		vim.b[bufnr].origami_folding_provider = "lsp"
 	end)
 end
@@ -31,7 +34,8 @@ local function checkForTreesitterWithFallback(bufnr, filetype)
 	vim.api.nvim_buf_call(bufnr, function()
 		if folds then
 			vim.wo[win][0].foldmethod = "expr"
-			vim.wo[win][0].foldexpr = "v:lua.vim.treesitter.foldexpr()"
+			vim.wo[win][0].foldexpr = functionFoldexpr and vim.treesitter.foldexpr
+				or "v:lua.vim.treesitter.foldexpr()"
 			vim.b[bufnr].origami_folding_provider = "treesitter"
 		else
 			local fallback =
