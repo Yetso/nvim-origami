@@ -65,7 +65,7 @@ function M.setup(userConfig)
 		)
 		M.config.foldKeymaps.closeOnlyOnFirstColumn = M.config.hOnlyOpensOnFirstColumn
 	end
-	if M.config.hOnlyOpensOnFirstColumn ~= nil then
+	if M.config.foldKeymaps.hOnlyOpensOnFirstColumn ~= nil then
 		warn(
 			"nvim-origami config `foldKeymaps.hOnlyOpensOnFirstColumn` was renamed to `foldKeymaps.closeOnlyOnFirstColumn`."
 		)
