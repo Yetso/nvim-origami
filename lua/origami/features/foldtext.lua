@@ -149,17 +149,19 @@ local function getBufCache(buf, config)
 		bufCache.gitTick = tick
 		bufCache.hunks, bufCache.hunkHls = nil, nil
 		bufCache.folds = {}
-		local gitsignsInstalled, gitsigns = pcall(require, "gitsigns")
-		local minidiffInstalled, MiniDiff = pcall(require, "mini.diff")
+		-- only use plugins that are already loaded: they must be loaded to have hunks, and a failing
+		-- `require` searches the whole runtimepath, on every buffer change
+		local gitsigns = package.loaded["gitsigns"]
+		local MiniDiff = package.loaded["mini.diff"]
 		local hunks = {} ---@type Origami.Hunk[]
-		if gitsignsInstalled then
+		if gitsigns then
 			for _, h in ipairs(gitsigns.get_hunks(buf) or {}) do
 				-- SIC even for deletions, correctly shifted line is in `.added`
 				hunks[#hunks + 1] =
 					{ type = h.type, start = h.added.start, count = h.added.count, removed = h.removed.count }
 			end
 			bufCache.hunks, bufCache.hunkHls = hunks, hunkHls.gitsigns
-		elseif minidiffInstalled then
+		elseif MiniDiff then
 			local bufData = MiniDiff.get_buf_data(buf)
 			for _, h in ipairs(bufData and bufData.hunks or {}) do
 				-- deletions at the top of the file have `buf_start = 0`
