@@ -14,7 +14,9 @@ function M.inspectLspFolds(type)
 		return
 	end
 
-	local params = { textDocument = { uri = vim.uri.from_buf(bufnr) } }
+	-- `vim.uri.from_buf` replaced `vim.uri_from_bufnr` in nvim 0.13
+	local uriFromBuf = vim.fn.has("nvim-0.13") == 1 and vim.uri.from_buf or vim.uri_from_bufnr
+	local params = { textDocument = { uri = uriFromBuf(bufnr) } }
 	foldingLsp:request("textDocument/foldingRange", params, function(err, result, _)
 		if err or not result then
 			local msg = ("[%s] Failed to get folding ranges. "):format(foldingLsp.name)
