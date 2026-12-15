@@ -75,8 +75,10 @@ vim.api.nvim_create_autocmd("User", {
 	group = group,
 	pattern = { "GitSignsUpdate", "MiniDiffUpdated" },
 	callback = function(ctx)
-		-- if the event does not tell which buffer was updated, invalidate all
-		local buf = type(ctx.data) == "table" and (ctx.data.buffer or ctx.data.buf_id) or nil
+		-- gitsigns passes the buffer in `data`, mini.diff triggers the event in the updated buffer
+		local buf = ctx.match == "MiniDiffUpdated" and ctx.buf
+			or type(ctx.data) == "table" and ctx.data.buffer
+			or nil -- buffer unknown, invalidate all
 		for b, bufCache in pairs(cache) do
 			if not buf or b == buf then
 				bufCache.gitTick = nil
