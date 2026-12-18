@@ -94,6 +94,17 @@ vim.api.nvim_create_autocmd("BufWipeout", {
 	callback = function(ctx) cache[ctx.buf] = nil end,
 })
 
+-- ftplugins can set their own `foldtext` (FileType autocmds of ftplugins run before this one)
+vim.api.nvim_create_autocmd({ "FileType", "BufWinEnter" }, {
+	desc = "Origami: Keep foldtext empty in windows showing the buffer",
+	group = group,
+	callback = function(ctx)
+		for _, win in ipairs(vim.fn.win_findbuf(ctx.buf)) do
+			if vim.wo[win].foldtext ~= "" then vim.wo[win][0].foldtext = "" end
+		end
+	end,
+})
+
 --------------------------------------------------------------------------------
 
 ---@param buf number

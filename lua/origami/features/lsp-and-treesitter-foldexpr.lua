@@ -7,13 +7,17 @@ local functionFoldexpr = vim.fn.has("nvim-0.13") == 1
 ---@param bufnr number
 ---@param foldmethod string
 ---@param foldexpr string|function
+---@param wins? number[] windows to set the options in, defaults to all windows showing the buffer
 ---@return boolean set whether a window showed the buffer
-local function setFoldOptions(bufnr, foldmethod, foldexpr)
+local function setFoldOptions(bufnr, foldmethod, foldexpr, wins)
 	local set = false
-	for _, win in ipairs(vim.fn.win_findbuf(bufnr)) do
-		if not vim.wo[win].diff then
+	for _, win in ipairs(wins or vim.fn.win_findbuf(bufnr)) do
+		-- the autocmd window only shows the buffer while e.g. `bufload()` runs its autocmds
+		if not vim.wo[win].diff and vim.fn.win_gettype(win) ~= "autocmd" then
 			vim.wo[win][0].foldmethod = foldmethod
 			vim.wo[win][0].foldexpr = foldexpr
+			-- remember the window is set up for the buffer, see the `BufWinEnter` autocmd
+			vim.w[win].origami_folds_buf = bufnr
 			set = true
 		end
 	end
@@ -22,19 +26,23 @@ end
 
 ---@param bufnr? number defaults to 0 for the current buffer
 ---@param clientId? number|nil nil for any
-local function checkForLsp(bufnr, clientId)
+---@param wins? number[] defaults to all windows showing the buffer
+local function checkForLsp(bufnr, clientId, wins)
 	if not bufnr or bufnr == 0 then bufnr = vim.api.nvim_get_current_buf() end
 
 	local foldingClients =
 		vim.lsp.get_clients { bufnr = bufnr, id = clientId, method = "textDocument/foldingRange" }
 	if #foldingClients == 0 then return end
 	local foldexpr = functionFoldexpr and vim.lsp.foldexpr or "v:lua.vim.lsp.foldexpr()"
-	if setFoldOptions(bufnr, "expr", foldexpr) then vim.b[bufnr].origami_folding_provider = "lsp" end
+	if setFoldOptions(bufnr, "expr", foldexpr, wins) then
+		vim.b[bufnr].origami_folding_provider = "lsp"
+	end
 end
 
 ---@param bufnr? number defaults to 0 for the current buffer
 ---@param filetype? string
-local function checkForTreesitterWithFallback(bufnr, filetype)
+---@param wins? number[] defaults to all windows showing the buffer
+local function checkForTreesitterWithFallback(bufnr, filetype, wins)
 	if not bufnr or bufnr == 0 then bufnr = vim.api.nvim_get_current_buf() end
 	-- always prioritize LSP over treesitter parser for folding
 	if vim.b[bufnr].origami_folding_provider == "lsp" then return end
@@ -46,14 +54,16 @@ local function checkForTreesitterWithFallback(bufnr, filetype)
 	if folds then
 		local foldexpr = functionFoldexpr and vim.treesitter.foldexpr
 			or "v:lua.vim.treesitter.foldexpr()"
-		if setFoldOptions(bufnr, "expr", foldexpr) then
+		if setFoldOptions(bufnr, "expr", foldexpr, wins) then
 			vim.b[bufnr].origami_folding_provider = "treesitter"
 		end
 	else
 		local fallback =
 			require("origami.config").config.useLspFoldsWithTreesitterFallback.foldmethodIfNeitherIsAvailable
 		if type(fallback) == "function" then fallback = fallback(bufnr) end
-		if setFoldOptions(bufnr, fallback, "") then vim.b[bufnr].origami_folding_provider = fallback end
+		if setFoldOptions(bufnr, fallback, "", wins) then
+			vim.b[bufnr].origami_folding_provider = fallback
+		end
 	end
 end
 
@@ -71,6 +81,21 @@ vim.api.nvim_create_autocmd("FileType", {
 	desc = "Origami: Use Treesitter as folding provider if there is a parser for it",
 	group = group,
 	callback = function(ctx) checkForTreesitterWithFallback(ctx.buf, ctx.match) end,
+})
+
+-- `FileType` and `LspAttach` can fire while the buffer is not shown in any window (e.g. a buffer
+-- loaded in the background by an LSP rename), so set the options when the buffer gets shown.
+vim.api.nvim_create_autocmd("BufWinEnter", {
+	desc = "Origami: Set folding provider in windows not set up for the buffer yet",
+	group = group,
+	callback = function(ctx)
+		local win = vim.api.nvim_get_current_win()
+		if vim.api.nvim_win_get_buf(win) ~= ctx.buf or vim.w[win].origami_folds_buf == ctx.buf then
+			return
+		end
+		checkForLsp(ctx.buf, nil, { win })
+		checkForTreesitterWithFallback(ctx.buf, nil, { win })
+	end,
 })
 
 -- initialize on the existing buffer in case of lazy-loading
